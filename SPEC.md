@@ -544,20 +544,20 @@ single guard is defeated by the failure mode it did not anticipate.
    `SIGINT`/`SIGTERM` and use a `finally`: an unhandled signal leaves the session running, spending,
    and free to commit after you think you stopped it. Three details decide whether a human can
    actually stop a run, and all three fail quietly:
-   - **Signal the subtree, not the child.** `claude` is a process _tree_ — every Bash tool call is a
-     grandchild — and a verification command is `sh -c` wrapping whatever the plan declared.
-     Signalling only the process you spawned reparents the rest onto init, still holding the output
-     pipe you are waiting on. Keep the pids you signalled, too: a background job of a
-     non-interactive `sh` ignores `SIGINT`, outlives its parent and is reparented out of reach of
-     any later walk, so what is left of that list gets `SIGKILL` before the driver moves on or
-     exits.
-   - **Tear the live readout down from inside the handler.** A status line repainting ten times a
-     second paints over everything the handler prints, so a run that _is_ shutting down is
-     indistinguishable from one ignoring you — and the reasonable response to that is to conclude
-     Ctrl-C does not work.
-   - **Bound the shutdown.** `SIGINT`, a few seconds of grace, `SIGKILL`, and an absolute deadline
-     after which the process exits `130` regardless: a decision the human has already made must not
-     be overridable by a cleanup step that wedges. A second signal quits at once.
+    - **Signal the subtree, not the child.** `claude` is a process _tree_ — every Bash tool call is a
+      grandchild — and a verification command is `sh -c` wrapping whatever the plan declared.
+      Signalling only the process you spawned reparents the rest onto init, still holding the output
+      pipe you are waiting on. Keep the pids you signalled, too: a background job of a
+      non-interactive `sh` ignores `SIGINT`, outlives its parent and is reparented out of reach of
+      any later walk, so what is left of that list gets `SIGKILL` before the driver moves on or
+      exits.
+    - **Tear the live readout down from inside the handler.** A status line repainting ten times a
+      second paints over everything the handler prints, so a run that _is_ shutting down is
+      indistinguishable from one ignoring you — and the reasonable response to that is to conclude
+      Ctrl-C does not work.
+    - **Bound the shutdown.** `SIGINT`, a few seconds of grace, `SIGKILL`, and an absolute deadline
+      after which the process exits `130` regardless: a decision the human has already made must not
+      be overridable by a cleanup step that wedges. A second signal quits at once.
 10. **Context growth, pinned.** Every turn re-reads the whole context, so what a turn costs follows
     how large the context has grown, and most of what a sprint spends is that re-reading. Where a
     session compacts is therefore a ceiling like the others, and one the driver has to set: left

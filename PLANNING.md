@@ -282,8 +282,8 @@ unattended it stalls constantly. So close the loop up front:
 1. Collect every open question across the dimension docs into one list for the human.
 2. Get the calls in a single sitting; write each into the Decisions log with date + rationale.
 3. Then set each task's seed status honestly:
-   - `⬜` — no open questions, or all of them now answered in the Decisions log. **Runnable.**
-   - `⏸️` — still needs a call. Not runnable; a driver skips it, a human picks it up.
+    - `⬜` — no open questions, or all of them now answered in the Decisions log. **Runnable.**
+    - `⏸️` — still needs a call. Not runnable; a driver skips it, a human picks it up.
 
 A sprint where half the tasks come out `⏸️` is the plan telling you it isn't ready to be automated
 yet. That's useful information, not a failure — do those by hand.
