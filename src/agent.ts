@@ -126,12 +126,29 @@ export function isTransientApiStatus(status: unknown): boolean {
 const tail = (s: string, n = 10) => s.split("\n").slice(-n).join("\n");
 
 /**
+ * A `result` event: the fields the driver reads, as the CLI writes them. Declared, not checked —
+ * nothing validates the parsed JSON against it, and the CLI's output is not a contract.
+ */
+export type ResultEvent = {
+	type?: string;
+	subtype?: string;
+	is_error?: boolean;
+	result?: string;
+	errors?: unknown;
+	total_cost_usd?: number;
+	/** Seen as a number and as a string. */
+	api_error_status?: number | string;
+	structured_output?: Verdict;
+	permission_denials?: { tool_name?: string; tool_input?: { command?: string } }[];
+};
+
+/**
  * One line of the session's stdout parsed as a `result` event, or null if it is not one — the event
  * `-p` emits when a turn is over, in either output format. Cheap enough to run on every line as it
  * arrives, which is what lets the driver end a session on its result rather than on the process
  * exit (§4.1).
  */
-export function resultEventOf(line: string): Record<string, any> | null {
+export function resultEventOf(line: string): ResultEvent | null {
 	const s = line.trim();
 	if (!s.startsWith("{")) return null;
 	try {
@@ -165,8 +182,8 @@ export function endsSession(line: string): boolean {
  * the abort's — which is a half-written line away from the end, so the whole stream is read rather
  * than its tail.
  */
-export function resultEvents(stdout: string): Record<string, any>[] {
-	const out: Record<string, any>[] = [];
+export function resultEvents(stdout: string): ResultEvent[] {
+	const out: ResultEvent[] = [];
 	for (const line of stdout.split("\n")) {
 		const r = resultEventOf(line);
 		if (r) out.push(r);
@@ -180,7 +197,7 @@ export function resultEvents(stdout: string): Record<string, any>[] {
  * reading of a session that never reported one. Taking the last event unconditionally hands the
  * classifier an abort's empty result when an earlier one held the agent's own verdict.
  */
-export function pickResult(events: Record<string, any>[]): Record<string, any> | null {
+export function pickResult(events: ResultEvent[]): ResultEvent | null {
 	return events.findLast((e) => e.structured_output) ?? events.at(-1) ?? null;
 }
 
@@ -328,7 +345,7 @@ export async function runTask(
 	// and a verdict and a cost found there are real whether or not the process went on to exit
 	// cleanly: classifying on the kill first reported `failed · $0.00 · timed out` for a task that
 	// had finished, committed and flipped its row — and left its spend out of the --budget tally.
-	let events: Record<string, any>[];
+	let events: ResultEvent[];
 	if (cfg.activity) {
 		events = resultEvents(out.stdout);
 	} else {

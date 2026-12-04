@@ -533,12 +533,12 @@ function announce(kind: "refused" | "stopped" | "crashed" | "end", why: string):
 		const rows = tracker.parse(trackerText()).tasks.filter((t) => t.kind === "sprint");
 		const n = (s: string) => rows.filter((t) => t.status === s).length;
 		left = n("⬜");
-		counts =
-			[
-				`✅ ${n("✅")}`,
-				`⬜ ${left}`,
-				...(["🚧", "⏸", "🔒", "⏭"] as const).filter((s) => n(s)).map((s) => `${s} ${n(s)}`),
-			].join(" · ") + ` of ${rows.length}`;
+		const parts = [
+			`✅ ${n("✅")}`,
+			`⬜ ${left}`,
+			...(["🚧", "⏸", "🔒", "⏭"] as const).filter((s) => n(s)).map((s) => `${s} ${n(s)}`),
+		];
+		counts = `${parts.join(" · ")} of ${rows.length}`;
 	} catch {
 		// no readable tracker — the message says what it can
 	}
@@ -1220,10 +1220,14 @@ if (DRY_RUN) {
 		: { run: plan.map((c) => c.cmd), postponed: [] };
 	// A row with nothing to be verified by is a refusal, and a rehearsal has to predict it.
 	if (next && !rehearsed.run.length) die(...noVerification(next.id));
-	rehearsed.run.forEach((c, i) => console.log(`   ${i ? "       " : "verify:"} ${c}`));
+	for (const [i, c] of rehearsed.run.entries()) {
+		console.log(`   ${i ? "       " : "verify:"} ${c}`);
+	}
 	// What a `light` row leaves out is part of the answer to "how is this row verified" (§2.4).
 	if (next && rehearsed.postponed.length) {
-		rehearsed.postponed.forEach((c, i) => console.log(`   ${i ? "       " : "later: "} ${c}`));
+		for (const [i, c] of rehearsed.postponed.entries()) {
+			console.log(`   ${i ? "       " : "later: "} ${c}`);
+		}
 		console.log(
 			`           ${next.id} is a \`light\` row: postponed to the next row that is not, or to the` +
 				` end of the run`,
@@ -1660,9 +1664,10 @@ async function attemptTask(t: Task, verify: RowVerify): Promise<Attempt> {
 		}
 		// To the reset, plus the same short pause any retry takes: the two clocks need not agree
 		// to the second, and a session started a moment early is refused again.
-		const wait = limit
-			? Math.max(0, (resets! - Date.now()) / 1000) + CFG.apiRetryBackoffSec
-			: apiBackoffSec(attempt);
+		const wait =
+			limit && resets !== null
+				? Math.max(0, (resets - Date.now()) / 1000) + CFG.apiRetryBackoffSec
+				: apiBackoffSec(attempt);
 		if (spent + CFG.maxCostUsdPerTask > CFG.maxCostUsd) {
 			return giveUp("no budget left for another attempt");
 		}
@@ -1929,16 +1934,16 @@ try {
 			const name = windowName(nearly.type);
 			const used =
 				nearly.utilization === null ? "" : ` (${Math.round(nearly.utilization * 100)}%)`;
-			const wait = (nearly.resetsAtMs! - Date.now()) / 1000 + CFG.apiRetryBackoffSec;
+			const wait = (nearly.resetsAtMs - Date.now()) / 1000 + CFG.apiRetryBackoffSec;
 			if (elapsed() + wait + perTaskWorstCaseSec(plan.length) > CFG.runDeadlineSec) {
 				console.log(
 					`⏳ The ${name} usage window is nearly used${used} and resets at ` +
-						`${clock(nearly.resetsAtMs!)}, which the run deadline leaves no room to wait ` +
+						`${clock(nearly.resetsAtMs)}, which the run deadline leaves no room to wait ` +
 						`for. Stopping before ${next.id} rather than starting a row that would be cut ` +
-						`off — re-run the sprint after ${clock(nearly.resetsAtMs!)}.`,
+						`off — re-run the sprint after ${clock(nearly.resetsAtMs)}.`,
 				);
 				ending = `the ${name} usage window is nearly used — re-run after ${clock(
-					nearly.resetsAtMs!,
+					nearly.resetsAtMs,
 				)}`;
 				break;
 			}
@@ -2152,9 +2157,8 @@ try {
 			ending = `${next.id} archived the plan set to ${movedTo}`;
 			if (left) {
 				console.error(
-					`❌ ${left} ⬜ row${
-						left === 1 ? "" : "s"
-					} left behind. Re-run against the new path` + ` if that was intended.`,
+					`❌ ${left} ⬜ row${left === 1 ? "" : "s"} left behind. Re-run against the new path ` +
+						`if that was intended.`,
 				);
 				ending = `${next.id} archived the plan set with ${left} ⬜ row(s) left behind`;
 				exitCode = NEEDS_YOU;

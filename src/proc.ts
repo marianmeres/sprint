@@ -152,7 +152,10 @@ const signalledOf = new WeakMap<ChildProcess, Set<number>>();
 function killTree(child: ChildProcess | null, sig: Signal): void {
 	if (!child) return;
 	let seen = signalledOf.get(child);
-	if (!seen) signalledOf.set(child, (seen = new Set()));
+	if (!seen) {
+		seen = new Set();
+		signalledOf.set(child, seen);
+	}
 	// No pid means the spawn itself failed: there is no tree, and child.kill() below is a no-op.
 	const walked = child.pid !== undefined ? tree(child.pid) : [];
 	for (const pid of walked) seen.add(pid);
@@ -240,14 +243,13 @@ async function readAll(
 
 	const tell = (line: string) => {
 		try {
-			onLine!(line);
+			onLine?.(line);
 		} catch {
 			// a broken renderer is not a broken run
 		}
 	};
 	const emit = (final: boolean) => {
-		let i: number;
-		while ((i = pending.indexOf("\n")) >= 0) {
+		for (let i = pending.indexOf("\n"); i >= 0; i = pending.indexOf("\n")) {
 			const line = pending.slice(0, i);
 			pending = pending.slice(i + 1);
 			if (line.trim()) tell(line);
@@ -318,7 +320,7 @@ export async function run(
 		 * its result event still waits for the agent's background tasks, and one of those can hold
 		 * the process open for as long as the deadline allows.
 		 */
-		onStdoutLine?: (line: string) => boolean | void;
+		onStdoutLine?: (line: string) => boolean | undefined;
 	} = {},
 ): Promise<RunResult> {
 	const child = spawn(cmd, args, {
@@ -392,15 +394,18 @@ export async function run(
 
 	let stdout = "",
 		stderr = "";
+	// A stream is null exactly when its stdio slot is not "pipe" — stderr under `inheritStderr`.
 	const drained = Promise.all([
-		readAll(child.stdout!, onLine && ((l) => onLine(l) === true && endSession()))
-			.then((s) => (stdout = s))
-			.catch(() => {}),
-		opts.inheritStderr
-			? Promise.resolve()
-			: readAll(child.stderr!)
+		child.stdout
+			? readAll(child.stdout, onLine && ((l) => onLine(l) === true && endSession()))
+					.then((s) => (stdout = s))
+					.catch(() => {})
+			: Promise.resolve(),
+		child.stderr
+			? readAll(child.stderr)
 					.then((s) => (stderr = s))
-					.catch(() => {}),
+					.catch(() => {})
+			: Promise.resolve(),
 	]);
 
 	try {

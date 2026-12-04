@@ -101,18 +101,23 @@ export function parse(text: string): { tasks: Task[]; malformed: Malformed[] } {
 		if (!h || /^[\s|:-]+$/.test(line)) return; // the |---| separator, or a table we don't read
 		if (cells.every((c) => !c)) return;
 
-		const bad = (why: string) => malformed.push({ line: i + 1, why, raw: line.trim() });
+		const bad = (why: string) => {
+			malformed.push({ line: i + 1, why, raw: line.trim() });
+		};
 		if (cells.length !== width) {
-			return bad(
+			bad(
 				`${cells.length} cells but the header has ${width} — escape any \`|\` inside a cell as \`\\|\``,
 			);
+			return;
 		}
 		const at = (k: string) => cells[h[k]];
 		if (!/^T\d+$/.test(at("id"))) {
-			return bad("the ID cell must be exactly a T## id (no bold, backticks or extra text)");
+			bad("the ID cell must be exactly a T## id (no bold, backticks or extra text)");
+			return;
 		}
 		if (!STATUS.has(at("status"))) {
-			return bad("the Status cell must be the icon alone — an annotated status does this");
+			bad("the Status cell must be the icon alone — an annotated status does this");
+			return;
 		}
 		// `Deps` is lexed here rather than validated here: whether the ids it names exist, and
 		// whether they form a cycle, is a property of the whole table (`validateDeps`). What a row
@@ -121,17 +126,17 @@ export function parse(text: string): { tasks: Task[]; malformed: Malformed[] } {
 		const depCell = "deps" in h ? at("deps") : "";
 		const deps = NONE.has(depCell) ? [] : depCell.split(/[\s,]+/).filter(Boolean);
 		if (deps.some((d) => !/^T\d+$/.test(d))) {
-			return bad(
-				"the Deps cell must be ids alone (`T01 T03`, separators free), `—`, or empty",
-			);
+			bad("the Deps cell must be ids alone (`T01 T03`, separators free), `—`, or empty");
+			return;
 		}
 		// One word or nothing. A row may leave commands out of the sprint's list and may not name
 		// any: a cell holding a command would be a row verified by something the baseline never ran.
 		const verifyCell = "verify" in h ? at("verify").toLowerCase() : "";
 		if (!NONE.has(verifyCell) && verifyCell !== "light") {
-			return bad(
+			bad(
 				"the Verify cell must be `light`, `—`, or empty — a row cannot name commands of its own",
 			);
+			return;
 		}
 		tasks.push({
 			id: at("id"),
@@ -211,7 +216,11 @@ export function validateDeps(tasks: Task[]): string[] {
 					reported.add(key);
 					problems.push(`  a dependency cycle: ${cycle.join(" → ")}`);
 				}
-			} else if (state.get(d) !== 2) walk(byId.get(d)!, [...path, d]);
+			} else if (state.get(d) !== 2) {
+				// Always found: a dangling id has already ended this check above.
+				const dep = byId.get(d);
+				if (dep) walk(dep, [...path, d]);
+			}
 		}
 		state.set(t.id, 2);
 	};
@@ -301,14 +310,17 @@ export function mangledDirectives(text: string): Malformed[] {
 		const m = line.match(DIRECTIVE_LINE);
 		if (!m) return;
 		const key = m[1].toLowerCase();
-		const bad = (why: string) => out.push({ line: i + 1, why, raw: line.trim() });
+		const bad = (why: string) => {
+			out.push({ line: i + 1, why, raw: line.trim() });
+		};
 		const value = (m[2].startsWith("**") ? m[2].slice(2) : m[2]).replace(/\*{2}$/, "").trim();
 
 		if (!value) {
-			return bad(
+			bad(
 				`the \`${key}\` directive has no value — a formatter has wrapped it onto the next` +
 					` line, or the line is a leftover and wants deleting`,
 			);
+			return;
 		}
 		// Only the *value* is searched: the key that opened the line is not evidence of anything.
 		const joined = value

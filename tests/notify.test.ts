@@ -66,7 +66,9 @@ async function capture(
 	const dir = await mkdtemp(join(tmpdir(), "sprint-notify-test-"));
 	const dump = join(dir, "request.json");
 	// Plain JS, so the child needs nothing but Node. The request is on disk before the response is
-	// sent, and `send` does not return before the response arrives.
+	// sent, and `send` does not return before the response arrives. The port goes out as text, not
+	// through `console.log`: run from a terminal, the test runner hands its children FORCE_COLOR,
+	// and a logged number then arrives wrapped in colour codes and parses as NaN.
 	const script = `
 		import { writeFileSync } from "node:fs";
 		import { createServer } from "node:http";
@@ -81,7 +83,7 @@ async function capture(
 				res.end("{}");
 			});
 		});
-		server.listen(0, "127.0.0.1", () => console.log(server.address().port));
+		server.listen(0, "127.0.0.1", () => process.stdout.write(server.address().port + "\\n"));
 	`;
 	const file = join(dir, "server.mjs");
 	await writeFile(file, script);

@@ -84,11 +84,15 @@ export function usageEventOf(line: string): UsageWindow | null {
  * There is no threshold to tune here, on purpose: the CLI warns when it warns (at 0.9), and the
  * driver has no way to know what a row will consume, so it does not pretend to.
  */
-export function nearlySpent(seen: Iterable<UsageWindow>, nowMs: number): UsageWindow | null {
+export function nearlySpent(
+	seen: Iterable<UsageWindow>,
+	nowMs: number,
+): (UsageWindow & { resetsAtMs: number }) | null {
 	for (const w of seen) {
 		if (w.type !== "five_hour" || w.status === "allowed") continue;
-		if (w.resetsAtMs === null || w.resetsAtMs <= nowMs) continue;
-		return w;
+		const { resetsAtMs } = w;
+		if (resetsAtMs === null || resetsAtMs <= nowMs) continue;
+		return { ...w, resetsAtMs };
 	}
 	return null;
 }

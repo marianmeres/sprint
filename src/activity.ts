@@ -27,6 +27,24 @@ export type Activity = {
 
 type What = { tool: string; detail: string };
 
+/**
+ * A stream-json event, as far as the readout looks into it: the shape the CLI writes, declared
+ * rather than checked. `describe` still tests what it relies on, and `onLine` catches whatever
+ * slips past that, so an event of another shape costs a redraw and nothing more.
+ */
+type StreamEvent = {
+	type?: string;
+	subtype?: string;
+	model?: string;
+	message?: { content?: ContentBlock[] };
+};
+type ContentBlock = {
+	type?: string;
+	name?: string;
+	input?: Record<string, unknown>;
+	text?: string;
+};
+
 /** One line, whitespace collapsed — a pasted heredoc must not become 40 lines of "activity". */
 const flat = (s: unknown, max = 200) =>
 	String(s ?? "")
@@ -36,7 +54,7 @@ const flat = (s: unknown, max = 200) =>
 
 /** Paths are long and their tails are the informative half. */
 function short(p: string): string {
-	const rel = p.startsWith(process.cwd() + "/") ? p.slice(process.cwd().length + 1) : p;
+	const rel = p.startsWith(`${process.cwd()}/`) ? p.slice(process.cwd().length + 1) : p;
 	const parts = rel.split("/");
 	return parts.length > 3 ? `…/${parts.slice(-2).join("/")}` : rel;
 }
@@ -67,7 +85,7 @@ function detailOf(name: string, input: Record<string, unknown> = {}): string {
 }
 
 /** What a single stream event means for the line. `null` = nothing worth redrawing for. */
-function describe(ev: Record<string, any>): (What & { isTool?: boolean }) | null {
+function describe(ev: StreamEvent): (What & { isTool?: boolean }) | null {
 	if (ev.type === "system" && ev.subtype === "init") {
 		return { tool: "session", detail: `${ev.model ?? ""}`.trim() };
 	}
@@ -78,7 +96,8 @@ function describe(ev: Record<string, any>): (What & { isTool?: boolean }) | null
 	for (let i = content.length - 1; i >= 0; i--) {
 		const b = content[i];
 		if (b?.type === "tool_use") {
-			return { tool: b.name ?? "tool", detail: detailOf(b.name, b.input), isTool: true };
+			const name = b.name ?? "tool";
+			return { tool: name, detail: detailOf(name, b.input), isTool: true };
 		}
 		if (b?.type === "text" && flat(b.text)) return { tool: "", detail: flat(b.text) };
 		if (b?.type === "thinking") return { tool: "thinking", detail: "" };
@@ -99,7 +118,7 @@ export function startActivity(): Activity {
 	line.set("session", "starting");
 	return {
 		onLine(raw: string) {
-			let ev: Record<string, any>;
+			let ev: StreamEvent;
 			try {
 				ev = JSON.parse(raw);
 			} catch {

@@ -10,11 +10,16 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { run } from "../src/proc.ts";
 
-/** A pattern only this test's processes can match, so `pgrep` cannot pick up a bystander. */
-const MARK = "sprint-proc-test-leftover";
+/**
+ * A pattern only this run's processes can match, so `pgrep` cannot pick up a bystander. Unique
+ * per run, not merely per test: a second run of this suite on the same machine has a leftover of
+ * its own alive for ten seconds, and a fixed pattern counts it as one this run failed to reap.
+ */
+const MARK = `sprint-proc-test-leftover-${randomUUID()}`;
 
 const strays = (): string[] =>
 	spawnSync("pgrep", ["-f", MARK], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
