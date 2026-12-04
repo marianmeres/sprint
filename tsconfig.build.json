@@ -1,0 +1,12 @@
+{
+	// `pnpm run build`: emits src/ to dist/ (ESM + .d.ts). Node refuses to strip types under
+	// node_modules, so the published package runs from this build; the checkout runs from src/.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"rootDir": "src",
+		"outDir": "dist",
+		"declaration": true
+	},
+	"include": ["src"]
+}

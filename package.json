@@ -1,0 +1,78 @@
+{
+  "name": "@marianmeres/sprint",
+  "version": "0.1.0",
+  "description": "Runs a multistep plan unattended with Claude Code: one PROGRESS.md row per fresh `claude -p` session, with \"done\" derived by the driver from the tracker, git and your own verification commands, never from the agent saying so.",
+  "license": "MIT",
+  "author": "Marian Meres",
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "main": "./dist/mod.js",
+  "types": "./dist/mod.d.ts",
+  "bin": {
+    "sprint": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/mod.d.ts",
+      "default": "./dist/mod.js"
+    }
+  },
+  "files": [
+    "dist",
+    "skill",
+    "PLANNING.md",
+    "SPEC.md",
+    "API.md",
+    "AGENTS.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marianmeres/sprint.git"
+  },
+  "bugs": {
+    "url": "https://github.com/marianmeres/sprint/issues"
+  },
+  "homepage": "https://github.com/marianmeres/sprint#readme",
+  "keywords": [
+    "claude",
+    "claude-code",
+    "agent",
+    "coding-agent",
+    "unattended",
+    "plan",
+    "sprint",
+    "cli"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "pnpm run test:unit && pnpm run test:e2e",
+    "test:unit": "node --test \"tests/**/*.test.ts\"",
+    "test:e2e": "./tests/e2e.sh",
+    "smoke": "pnpm run build && node scripts/smoke-npm.ts",
+    "ci": "pnpm run typecheck && pnpm run lint && pnpm run test:unit && pnpm run smoke",
+    "prepublishOnly": "pnpm run ci && pnpm run build",
+    "release": "npx --yes @marianmeres/release@^2.3.0 --before-bump \"pnpm run ci\"",
+    "rp": "npm whoami >/dev/null && pnpm run release -y --before-push \"pnpm publish\"",
+    "rpm": "npm whoami >/dev/null && pnpm run release minor -y --before-push \"pnpm publish\""
+  },
+  "dependencies": {
+    "@marianmeres/cli-status-line": "^0.3.0",
+    "@marianmeres/ntfy": "^0.3.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.5",
+    "typescript": "^7.0.2"
+  }
+}
