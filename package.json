@@ -1,6 +1,6 @@
 {
   "name": "@marianmeres/sprint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Runs a multistep plan unattended with Claude Code: one PROGRESS.md row per fresh `claude -p` session, with \"done\" derived by the driver from the tracker, git and your own verification commands, never from the agent saying so.",
   "license": "MIT",
   "author": "Marian Meres",
