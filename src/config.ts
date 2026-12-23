@@ -178,7 +178,7 @@ export function defaults(): Cfg {
 		// under the same rules cannot have its most consequential setting decided by a file nobody
 		// looked at. Override per run with `--model`, or per plan on its `Options:` line; change
 		// the default here.
-		model: "claude-opus-5-5",
+		model: "claude-opus-5-6",
 		// Pinned for the same reason as the model, and set high on purpose. An empty value
 		// inherits the ambient config, so the same sprint would think harder or less hard
 		// depending on which repo it was started from. A task session gets one shot, cannot ask
@@ -187,9 +187,9 @@ export function defaults(): Cfg {
 		// has to be reverted. Drop it per run with `--effort` where the work is mechanical.
 		effort: "xhigh",
 		// Pinned for the same reason again, and this is the one that moves by itself. Up to Claude
-		// Code 2.1.116 the pinned model ran on a 200k window and compacted at about 168k. From
-		// 2.1.312 the same model id gets a 1M window and, by the CLI's own docs, compacts near
-		// 967k, which a task session never reaches: the context a task carries grows instead,
+		// Code 2.1.116 the model pinned then ran on a 200k window and compacted at about 168k.
+		// From 2.1.312 that same model id gets a 1M window and, by the CLI's own docs, compacts
+		// near 967k, which a task session never reaches: the context a task carries grows instead,
 		// and since every turn re-reads the whole context, so does the cost of a turn. Nothing
 		// in the driver had changed. The CLI compacts about 30k below the window it is given
 		// (seen in `-p` at 100k and at 200k), so 400k compacts near 370k: that leaves the
