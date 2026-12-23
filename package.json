@@ -62,9 +62,10 @@
     "smoke": "pnpm run build && node scripts/smoke-npm.ts",
     "ci": "pnpm run typecheck && pnpm run lint && pnpm run test:unit && pnpm run smoke",
     "prepublishOnly": "pnpm run ci && pnpm run build",
+    "publish:npm": "pnpm run build && pnpm publish --ignore-scripts",
     "release": "npx --yes @marianmeres/release@^2.3.0 --before-bump \"pnpm run ci\"",
-    "rp": "npm whoami >/dev/null && pnpm run release -y --before-push \"pnpm publish\"",
-    "rpm": "npm whoami >/dev/null && pnpm run release minor -y --before-push \"pnpm publish\""
+    "rp": "npm whoami >/dev/null && pnpm run release -y --before-push \"pnpm run publish:npm\"",
+    "rpm": "npm whoami >/dev/null && pnpm run release minor -y --before-push \"pnpm run publish:npm\""
   },
   "dependencies": {
     "@marianmeres/cli-status-line": "^0.3.0",

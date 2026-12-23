@@ -28,6 +28,7 @@
 			"Bash(xargs kill*)",
 			"Bash(npm publish*)",
 			"Bash(pnpm publish*)",
+			"Bash(pnpm run publish*)",
 			"Bash(bun publish*)",
 			"Bash(npm unpublish*)"
 		]

@@ -61,8 +61,12 @@ tmp/               scratch and plan sets, gitignored
    repository lives under gitignored `tmp/<slug>/` and is never committed.
 10. **Formatting** — tabs, 4 wide, 100 columns, double quotes (`biome.json`). `pnpm run format`
     before committing.
-11. **Publishing is a human action**: `pnpm run rp` / `rpm`. `pnpm publish` runs `ci` then `build`
-    through `prepublishOnly`.
+11. **Publishing is a human action**: `pnpm run rp` / `rpm` (patch / minor). `ci` runs once per
+    release, before anything is written (`--before-bump`). The publish step, `publish:npm`, runs
+    between the tag and the push: it builds, then publishes with `--ignore-scripts`, which skips
+    `prepublishOnly`. It has no gate of its own, so only a release calls it, or a human finishing
+    one whose publish failed. A bare `pnpm publish` still runs `ci` then `build` through
+    `prepublishOnly`.
 
 ## Before Making Changes
 
