@@ -22,7 +22,7 @@ src/agent.ts       the task prompt, the session, the structured verdict
 src/usage.ts       the subscription's usage window, read off the session's stream
 src/config.ts      defaults and ceilings; anything not exposed as a flag is edited here
 src/proc.ts        child processes, timeouts, signal handling
-src/activity.ts    the session's stream as one self-rewriting status line
+src/activity.ts    the live status line: a session's stream, or the verification command running
 src/runs.ts        .runs/ artifacts, the lock, the STOP switch
 src/notify.ts      the one ntfy message a run sends when it ends
 src/docs.ts        the shipped documents: --guide, --spec, --version, --install-skill

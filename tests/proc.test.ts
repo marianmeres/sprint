@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import process from "node:process";
 import { test } from "node:test";
 import { run } from "../src/proc.ts";
 
@@ -39,6 +40,35 @@ test("a background process the session left behind is gone before run() returns"
 
 	assert.deepStrictEqual(r.outlived, true, "the session outlived its own result event");
 	assert.deepStrictEqual(strays(), [], "the tree is fully reaped by the time run() hands back");
+});
+
+test("what run() has to say itself goes to the caller's warn", async () => {
+	// A caller with a status line up clears it before anything is printed, so the warning must
+	// reach it instead of the terminal. The leftover holds the output pipe past the child's exit,
+	// which is what run() warns about; its pid comes off the stream, since the pipe never drains.
+	const said: string[] = [];
+	let leftover = 0;
+	try {
+		const r = await run("sh", ["-c", "sleep 30 & echo $!"], {
+			timeoutSec: 60,
+			stdin: "null",
+			onStdoutLine: (l) => {
+				leftover = Number(l);
+				return false;
+			},
+			warn: (msg) => said.push(msg),
+		});
+		assert.deepStrictEqual(r.code, 0);
+		assert.deepStrictEqual(said.length, 1, JSON.stringify(said));
+		assert.match(said[0] ?? "", /still holds its output pipe/);
+	} finally {
+		// By the pid this test started, so the pipe closes and the suite does not wait it out.
+		try {
+			if (leftover > 0) process.kill(leftover);
+		} catch {
+			// gone already
+		}
+	}
 });
 
 test('stdin: "null" gives the child no terminal and nothing to wait on', async () => {

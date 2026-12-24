@@ -308,6 +308,8 @@ export async function runTask(
 			timeoutSec: cfg.taskTimeoutSec,
 			killGraceSec: cfg.killGraceSec,
 			inheritStderr: !cfg.activity,
+			// A warning of `run()`'s own, written under the line, lands on the row of its last frame.
+			warn: activity?.warn,
 			// Inherited by everything the session spawns, which is the point: see `pushBlockEnv`.
 			env: cfg.blockPush ? pushBlockEnv(process.env) : undefined,
 			// A clean result event ends the session, not the process exit: Claude Code stays up while

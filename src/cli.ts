@@ -1385,7 +1385,8 @@ async function runVerify(
 		// was green. Closed stdin is also what the agent's own Bash tool gives it.
 		//
 		// The live line is up meanwhile: the command's output is held back until it fails, so a
-		// suite that takes minutes would otherwise look like a driver that hangs.
+		// suite that takes minutes would otherwise look like a driver that hangs. What `run()` has
+		// to say itself goes through the line, or it lands on the row of the line's last frame.
 		const live = CFG.activity ? startVerifying(cmd, i + 1, cmds.length) : null;
 		const unhook = live ? onAbort(() => live.stop()) : null;
 		let r: RunResult;
@@ -1394,6 +1395,7 @@ async function runVerify(
 				timeoutSec: CFG.testTimeoutSec,
 				killGraceSec: CFG.killGraceSec,
 				stdin: "null",
+				warn: live?.warn,
 			});
 		} finally {
 			unhook?.();

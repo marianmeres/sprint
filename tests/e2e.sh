@@ -742,7 +742,7 @@ grep -qx -- "--autocompact" "$ARGS_LOG" && grep -qxE '[0-9]+k' "$ARGS_LOG" &&
 
 mkrepo "$HDR
 | ⬜ | T01 | a | s | — |"
-ARGS="" check "activity drives a stream-json session" 0 "⋯ 0:00 verifying sh test.sh" \
+ARGS="" check "activity drives a stream-json session" 0 "⋯ verifying sh test.sh" \
 	"No ⬜ sprint tasks left"
 grep -qx -- "stream-json" "$ARGS_LOG" && grep -qx -- "--verbose" "$ARGS_LOG" &&
 	ok "...as --output-format stream-json --verbose" || no "stream-json not requested"
@@ -1040,7 +1040,7 @@ $HDRV
 | ⬜ | T03 | more docs | s | light | — |"
 check "a light row leaves the slow command out" 0 \
 	"light · verified without .echo s" "Postponed — echo s .*left out for T02, T03" \
-	"⋯ 0:00 verifying 2/2 echo s" "⋯ 0:00 verifying echo s" "green · " \
+	"⋯ verifying 2/2 echo s" "⋯ verifying echo s" "green · " \
 	"No ⬜ sprint tasks left"
 [ "$(lines "$TMP/quick")" = 4 ] && ok "...the quick one ran for the baseline and for every row" ||
 	no "the quick command ran $(lines "$TMP/quick") times, wanted 4"

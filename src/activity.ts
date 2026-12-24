@@ -19,11 +19,17 @@
  */
 
 import process from "node:process";
-import { type StatusSnapshot, statusLine } from "@marianmeres/cli-status-line";
+import { type StatusLine, type StatusSnapshot, statusLine } from "@marianmeres/cli-status-line";
 
 export type Activity = {
 	/** Feed one NDJSON line from the agent's stdout. Never throws: a renderer must not kill a run. */
 	onLine(raw: string): void;
+	/**
+	 * Print a warning of the driver's own while the line is up. The frame is erased first and
+	 * redrawn on the next tick: written straight to the terminal, the warning lands on the frame's
+	 * row, glued to its end. On a stopped line this is `console.warn` and nothing else.
+	 */
+	warn(msg: string): void;
 	/** Erase the line (tty) and stop the spinner. Idempotent — the loop's own output follows. */
 	stop(): void;
 };
@@ -109,28 +115,53 @@ function describe(ev: StreamEvent): (What & { isTool?: boolean }) | null {
 }
 
 /**
- * Redirected output keeps its exact historical form: three-space indent, ⋯, clock, label, detail,
- * capped at 160 code units as the reference did. The library's built-in `notable` policy is
- * unindented and truncates by column width — the right general choice, but not the byte-for-byte
- * match sprint's log files were producing before.
+ * One plain line of redirected output: three-space indent, ⋯, then the parts, capped at 160 code
+ * units as the reference did. The session's line keeps its exact historical form that way (clock,
+ * label, detail). The library's built-in `notable` policy is unindented and truncates by column
+ * width — the right general choice, but not the byte-for-byte match sprint's log files were
+ * producing before.
  */
-const fallback = (s: StatusSnapshot): string | null =>
-	s.notable ? `   ⋯ ${s.clock} ${s.label} ${s.detail}`.slice(0, 160).trimEnd() : null;
+const plain = (s: StatusSnapshot, ...parts: string[]): string | null =>
+	s.notable ? `   ⋯ ${parts.join(" ")}`.slice(0, 160).trimEnd() : null;
+
+/** What either line hands the code around it. Neither uses `this`: `warn` is passed on bare. */
+const around = (line: StatusLine): Pick<Activity, "warn" | "stop"> => ({
+	warn(msg) {
+		line.pause();
+		try {
+			console.warn(msg);
+		} finally {
+			line.resume();
+		}
+	},
+	stop() {
+		line.stop();
+	},
+});
 
 /**
  * The same line for one verification command: spinner, clock, and which command of how many.
- * Redirected output gets one plain line as the command starts.
+ * Redirected output gets one plain line as the command starts, without the clock: every command
+ * has a line of its own, so it would always say 0:00, and in a log that reads as a duration.
  */
-export function startVerifying(cmd: string, nth: number, of: number): Pick<Activity, "stop"> {
-	const line = statusLine({ fallback });
+export function startVerifying(
+	cmd: string,
+	nth: number,
+	of: number,
+): Pick<Activity, "warn" | "stop"> {
+	const line = statusLine({ fallback: (s) => plain(s, s.label, s.detail) });
 	line.set(of > 1 ? `verifying ${nth}/${of}` : "verifying", flat(cmd), { notable: true });
-	return { stop: () => line.stop() };
+	return around(line);
 }
 
 export function startActivity(): Activity {
-	const line = statusLine({ counters: [{ key: "tools", glyph: "⚒" }], fallback });
+	const line = statusLine({
+		counters: [{ key: "tools", glyph: "⚒" }],
+		fallback: (s) => plain(s, s.clock, s.label, s.detail),
+	});
 	line.set("session", "starting");
 	return {
+		...around(line),
 		onLine(raw: string) {
 			let ev: StreamEvent;
 			try {
@@ -146,9 +177,6 @@ export function startActivity(): Activity {
 			} catch {
 				// A malformed-but-parseable event is not worth failing a $5 task over.
 			}
-		},
-		stop() {
-			line.stop();
 		},
 	};
 }

@@ -321,8 +321,15 @@ export async function run(
 		 * the process open for as long as the deadline allows.
 		 */
 		onStdoutLine?: (line: string) => boolean | undefined;
+		/**
+		 * Where this run's own warnings go: `console.warn`, unless the caller has a status line up.
+		 * A warning written under a live line lands on the row of its last frame, glued to it, so
+		 * that caller passes the line's own `warn`, which takes the frame down first.
+		 */
+		warn?: (msg: string) => void;
 	} = {},
 ): Promise<RunResult> {
+	const warn = opts.warn ?? ((msg: string) => console.warn(msg));
 	const child = spawn(cmd, args, {
 		// Node's `env` replaces the environment rather than adding to it, so the additions are
 		// merged over the driver's own here. Without that the child gets *only* the additions.
@@ -436,7 +443,7 @@ export async function run(
 			}
 			const left = await reap(stubborn, grace);
 			if (left.length) {
-				console.warn(
+				warn(
 					`⚠️  ${left.length} process(es) from ${cmd} survived SIGKILL (${left.join(
 						", ",
 					)}). Anything that runs next may be racing them.`,
@@ -451,7 +458,7 @@ export async function run(
 		// Not on the abort path: we have just signalled the whole tree ourselves, so a pipe that
 		// outlives the child by a few hundred milliseconds there is the kill landing, not a leak.
 		if (!raced && !aborting) {
-			console.warn(
+			warn(
 				`⚠️  ${cmd} exited but something still holds its output pipe — a background process` +
 					` it spawned is probably still running. Check with \`pgrep -fl ${cmd}\`.`,
 			);
