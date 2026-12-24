@@ -11,12 +11,15 @@
  * nothing to a file, and a spinner written to one is 10 frames a second of garbage. That form is
  * bounded by `--max-turns`, so it cannot run away either.
  *
+ * The driver's own verification commands get the same line, naming the command: they can take as
+ * long as a session does, and their output is only shown when one fails. See `startVerifying`.
+ *
  * The renderer and lifecycle live in `@marianmeres/cli-status-line`; this module is now the
  * interpreter that turns stream-json events into label/detail updates and hands them across.
  */
 
 import process from "node:process";
-import { statusLine } from "@marianmeres/cli-status-line";
+import { type StatusSnapshot, statusLine } from "@marianmeres/cli-status-line";
 
 export type Activity = {
 	/** Feed one NDJSON line from the agent's stdout. Never throws: a renderer must not kill a run. */
@@ -105,16 +108,27 @@ function describe(ev: StreamEvent): (What & { isTool?: boolean }) | null {
 	return null;
 }
 
+/**
+ * Redirected output keeps its exact historical form: three-space indent, ⋯, clock, label, detail,
+ * capped at 160 code units as the reference did. The library's built-in `notable` policy is
+ * unindented and truncates by column width — the right general choice, but not the byte-for-byte
+ * match sprint's log files were producing before.
+ */
+const fallback = (s: StatusSnapshot): string | null =>
+	s.notable ? `   ⋯ ${s.clock} ${s.label} ${s.detail}`.slice(0, 160).trimEnd() : null;
+
+/**
+ * The same line for one verification command: spinner, clock, and which command of how many.
+ * Redirected output gets one plain line as the command starts.
+ */
+export function startVerifying(cmd: string, nth: number, of: number): Pick<Activity, "stop"> {
+	const line = statusLine({ fallback });
+	line.set(of > 1 ? `verifying ${nth}/${of}` : "verifying", flat(cmd), { notable: true });
+	return { stop: () => line.stop() };
+}
+
 export function startActivity(): Activity {
-	const line = statusLine({
-		counters: [{ key: "tools", glyph: "⚒" }],
-		// Redirected output keeps its exact historical form: three-space indent, ⋯, clock,
-		// label, detail, capped at 160 code units as the reference did. The library's built-in
-		// `notable` policy is unindented and truncates by column width — the right general
-		// choice, but not the byte-for-byte match sprint's log files were producing before.
-		fallback: (s) =>
-			s.notable ? `   ⋯ ${s.clock} ${s.label} ${s.detail}`.slice(0, 160).trimEnd() : null,
-	});
+	const line = statusLine({ counters: [{ key: "tools", glyph: "⚒" }], fallback });
 	line.set("session", "starting");
 	return {
 		onLine(raw: string) {

@@ -528,7 +528,8 @@ single guard is defeated by the failure mode it did not anticipate.
    terminal: a verification is unattended, and a tool handed the driver's TTY may decide it is
    interactive. Vitest picks watch mode on a TTY stdin unless it detects an agent, so a suite that
    exited inside the agent's session sat waiting for file changes under the driver until this
-   timeout failed a green task.
+   timeout failed a green task. Name the command while it runs, too (unless `--no-activity`): its
+   output is held back until it fails, so minutes of a healthy suite otherwise look like a hang.
 7. **Background tasks** — a background process a task started and never collected holds the
    invocation open, and Claude Code's own cap on them is not a guard to rely on: it applies to
    background _subagents_, not to a background Bash task, which has been seen running for over twenty

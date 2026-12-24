@@ -742,7 +742,8 @@ grep -qx -- "--autocompact" "$ARGS_LOG" && grep -qxE '[0-9]+k' "$ARGS_LOG" &&
 
 mkrepo "$HDR
 | ⬜ | T01 | a | s | — |"
-ARGS="" check "activity drives a stream-json session" 0 "No ⬜ sprint tasks left"
+ARGS="" check "activity drives a stream-json session" 0 "⋯ 0:00 verifying sh test.sh" \
+	"No ⬜ sprint tasks left"
 grep -qx -- "stream-json" "$ARGS_LOG" && grep -qx -- "--verbose" "$ARGS_LOG" &&
 	ok "...as --output-format stream-json --verbose" || no "stream-json not requested"
 ls docs/plan/.runs/T01-*.jsonl >/dev/null 2>&1 &&
@@ -757,6 +758,11 @@ grep -qx -- "json" "$ARGS_LOG" && ! grep -qx -- "stream-json" "$ARGS_LOG" &&
 ls docs/plan/.runs/T01-*.json >/dev/null 2>&1 &&
 	! ls docs/plan/.runs/T01-*.jsonl >/dev/null 2>&1 &&
 	ok "...leaving the verdict in .runs/*.json" || no "no .json run log"
+mkrepo "$HDR
+| ⬜ | T01 | a | s | — |"
+out="$(PLAN=docs/plan node "$DRIVER" docs/plan --no-activity 2>&1)"
+printf '%s' "$out" | grep -q "T01 verified" && ! printf '%s' "$out" | grep -q "verifying" &&
+	ok "...and no line for the verification either" || no "--no-activity printed a verifying line"
 
 # A driver that dies outright runs none of its exits, so what it leaves is what was on disk at the
 # kill. The run log has to be there already, written as the session streamed, and the `current`
@@ -1034,7 +1040,8 @@ $HDRV
 | ⬜ | T03 | more docs | s | light | — |"
 check "a light row leaves the slow command out" 0 \
 	"light · verified without .echo s" "Postponed — echo s .*left out for T02, T03" \
-	"green · " "No ⬜ sprint tasks left"
+	"⋯ 0:00 verifying 2/2 echo s" "⋯ 0:00 verifying echo s" "green · " \
+	"No ⬜ sprint tasks left"
 [ "$(lines "$TMP/quick")" = 4 ] && ok "...the quick one ran for the baseline and for every row" ||
 	no "the quick command ran $(lines "$TMP/quick") times, wanted 4"
 [ "$(lines "$TMP/slow")" = 3 ] &&

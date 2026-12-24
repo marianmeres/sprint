@@ -22,6 +22,7 @@ import { readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from "
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import process from "node:process";
+import { startVerifying } from "./activity.ts";
 import { prompt, runTask, type TaskResult } from "./agent.ts";
 import { type Cfg, defaults, EFFORTS } from "./config.ts";
 import {
@@ -40,6 +41,8 @@ import {
 	installSignalHandlers,
 	isAborting,
 	killChild,
+	onAbort,
+	type RunResult,
 	run,
 	sh,
 	sleepUnlessAborting,
@@ -196,11 +199,13 @@ Options
                         the loop stops early with tasks left.
   --no-activity         drop the live activity line. It is on by default: one self-rewriting
                         line — spinner, clock, tool count, current tool call — while a task
-                        session runs, so an unattended loop visibly is doing something
-                        (redirected output gets one plain line per tool call instead), and the
-                        run log lands as .runs/<id>-<ts>.jsonl — the whole session. Turning it
-                        off runs the session in the quiet one-blob form: the agent's stderr goes
-                        straight to yours, and the run log is .json — the verdict alone.
+                        session runs, and the same line naming the command while a
+                        verification does, so an unattended loop visibly is doing something
+                        (redirected output gets one plain line per tool call or command
+                        instead), and the run log lands as .runs/<id>-<ts>.jsonl — the whole
+                        session. Turning it off runs the session in the quiet one-blob form: the
+                        agent's stderr goes straight to yours, and the run log is .json — the
+                        verdict alone.
   --no-branch           don't touch git branches: run on whatever is checked out, ignoring
                         the plan's \`Branch:\` line. A default branch is still refused.
   --notify <target>     ntfy target for the one message this run sends when it ends: a topic
@@ -1378,11 +1383,22 @@ async function runVerify(
 		// an agent, so the very `pnpm test` that had exited for the agent sat "waiting for file
 		// changes" under the driver until the verification timeout — failing a task whose suite
 		// was green. Closed stdin is also what the agent's own Bash tool gives it.
-		const r = await run("sh", ["-c", cmd], {
-			timeoutSec: CFG.testTimeoutSec,
-			killGraceSec: CFG.killGraceSec,
-			stdin: "null",
-		});
+		//
+		// The live line is up meanwhile: the command's output is held back until it fails, so a
+		// suite that takes minutes would otherwise look like a driver that hangs.
+		const live = CFG.activity ? startVerifying(cmd, i + 1, cmds.length) : null;
+		const unhook = live ? onAbort(() => live.stop()) : null;
+		let r: RunResult;
+		try {
+			r = await run("sh", ["-c", cmd], {
+				timeoutSec: CFG.testTimeoutSec,
+				killGraceSec: CFG.killGraceSec,
+				stdin: "null",
+			});
+		} finally {
+			unhook?.();
+			live?.stop();
+		}
 		if (r.code === 0) continue;
 		const sig = killedBy(r.code);
 		console.error(
